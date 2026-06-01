@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Tic-Tac-Toe Solver</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; background: #0f0f1a; color: #eee; min-height: 100vh; }
+
+/* Main Menu */
+#mainMenu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; margin-top: 80px; }
+#mainMenu h1 { font-size: 3em; background: linear-gradient(135deg, #4af, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -1px; }
+#mainMenu .subtitle { color: #888; font-size: 15px; text-align: center; max-width: 420px; line-height: 1.5; }
+.menu-buttons { display: flex; flex-direction: column; gap: 12px; width: 260px; margin-top: 10px; }
+.menu-buttons button { padding: 16px; font-size: 16px; border: none; border-radius: 12px; cursor: pointer; font-weight: 600; transition: transform 0.1s, box-shadow 0.2s; }
+.menu-buttons button:hover { transform: translateY(-2px); }
+#startBtn { background: linear-gradient(135deg, #4af, #6c63ff); color: #fff; box-shadow: 0 4px 20px rgba(74,170,255,0.3); }
+#startBtn:hover { box-shadow: 0 6px 30px rgba(74,170,255,0.5); }
+#rulesBtn { background: #1e1e2e; color: #aaa; border: 1px solid #333; }
+#rulesBtn:hover { background: #2a2a3a; color: #eee; }
+#rules { display: none; text-align: left; max-width: 460px; background: #1a1a2a; padding: 24px; border-radius: 12px; font-size: 13px; line-height: 1.7; border: 1px solid #2a2a3a; }
+#rules h3 { margin-bottom: 8px; color: #4af; font-size: 14px; }
+#rules ul { padding-left: 18px; color: #bbb; }
+#rules li { margin-bottom: 4px; }
+
+/* Solver */
+#solver { display: none; flex-direction: column; align-items: center; }
+#solver h2 { font-size: 1.4em; margin-bottom: 6px; color: #ccc; font-weight: 500; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; margin: 12px 0; padding: 12px 20px; background: var(--theme-card,#1a1a2a); border-radius: 12px; border: 1px solid var(--theme-border,#2a2a3a); }
+.toolbar-label { font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+.toggle-group { display: flex; gap: 3px; background: #111; border-radius: 8px; padding: 3px; }
+.toggle-group button { padding: 6px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; background: transparent; color: #666; transition: all 0.15s; }
+.toggle-group button.active-x { background: var(--color-x); color: #000; box-shadow: 0 2px 8px color-mix(in srgb, var(--color-x) 50%, transparent); }
+.toggle-group button.active-o { background: var(--color-o); color: #000; box-shadow: 0 2px 8px color-mix(in srgb, var(--color-o) 50%, transparent); }
+.toggle-group button:hover:not(.active-x):not(.active-o) { color: #aaa; }
+.color-input { width: 32px; height: 28px; border: none; border-radius: 6px; cursor: pointer; background: transparent; }
+.action-bar { display: flex; gap: 8px; margin: 8px 0 16px; }
+.action-bar button { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; transition: transform 0.1s, box-shadow 0.2s; }
+.action-bar button:hover { transform: translateY(-1px); }
+#clearBtn { background: #2a1a1a; color: #f77; border: 1px solid #3a2020; }
+#clearBtn:hover { background: #3a2020; }
+#backBtn { background: #1e1e2e; color: #aaa; border: 1px solid #333; }
+#backBtn:hover { background: #2a2a3a; color: #eee; }
+
+/* Board */
+#boardWrapper { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 0; }
+#colLabels { display: grid; grid-template-columns: repeat(9,1fr); padding: 0 10px; margin-left: 24px; }
+#colLabels span { text-align: center; font-size: 12px; color: #666; font-weight: 600; line-height: 22px; }
+#rowLabels { display: grid; grid-template-rows: repeat(9,1fr); padding: 10px 0; }
+#rowLabels span { display: flex; align-items: center; justify-content: center; font-size: 12px; color: #666; font-weight: 600; width: 22px; }
+#megaBoard { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 10px; background: var(--theme-card,#1a1a2a); border-radius: 16px; border: 1px solid var(--theme-border,#2a2a3a); box-shadow: 0 8px 40px rgba(0,0,0,0.4); }
+.sub-board { display: grid; grid-template-columns: repeat(3,1fr); gap: 3px; padding: 6px; background: var(--theme-cell,#111118); border-radius: 10px; transition: background 0.2s; }
+.sub-board.active-board { background: color-mix(in srgb, var(--color-active) 15%, #111118); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-active) 40%, transparent); }
+.sub-board.locked { opacity: 0.5; }
+.sub-board.won-x { box-shadow: inset 0 0 0 2px var(--color-x); background: color-mix(in srgb, var(--color-x) 10%, #111118); }
+.sub-board.won-o { box-shadow: inset 0 0 0 2px var(--color-o); background: color-mix(in srgb, var(--color-o) 10%, #111118); }
+.sub-board.drawn { background: rgba(150,150,150,0.05); }
+.cell { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: var(--theme-cell,#1e1e2e); border-radius: 6px; cursor: pointer; font-size: 20px; font-weight: bold; user-select: none; transition: background 0.1s, transform 0.1s; }
+.cell:hover { background: #2a2a3a; transform: scale(1.05); }
+.cell.locked { cursor: not-allowed; opacity: 0.6; }
+.cell.locked:hover { transform: none; background: #1e1e2e; }
+.cell.x { color: var(--color-x); text-shadow: 0 0 8px color-mix(in srgb, var(--color-x) 40%, transparent); }
+.cell.o { color: var(--color-o); text-shadow: 0 0 8px color-mix(in srgb, var(--color-o) 40%, transparent); }
+.cell.best-move { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; animation: pulse 1s infinite; box-shadow: 0 0 16px rgba(34,197,94,0.5); }
+@keyframes pulse { 0%,100%{ transform: scale(1); } 50%{ transform: scale(1.1); } }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+@keyframes popIn { from{transform:scale(0.5);opacity:0} to{transform:scale(1);opacity:1} }
+
+#activeInfo { margin: 8px 0; font-size: 12px; color: #555; }
+#info { margin-top: 16px; font-size: 15px; min-height: 24px; padding: 10px 20px; background: var(--theme-card,#1a1a2a); border-radius: 8px; border: 1px solid var(--theme-border,#2a2a3a); min-width: 300px; text-align: center; }
+
+/* Modal */
+.modal-overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:100; align-items:center; justify-content:center; }
+.modal-overlay.show { display:flex; }
+.modal { background:#1a1a2a; border:1px solid #2a2a3a; border-radius:16px; padding:24px; max-width:360px; width:90%; text-align:center; }
+.modal h3 { margin-bottom:12px; color:#eee; }
+.modal p { color:#aaa; font-size:13px; margin-bottom:16px; }
+.modal-buttons { display:flex; gap:8px; justify-content:center; }
+.modal-buttons button { padding:10px 20px; border:none; border-radius:8px; cursor:pointer; font-size:14px; font-weight:600; }
+.modal-confirm { background:#f55; color:#fff; }
+.modal-cancel { background:#333; color:#aaa; }
+#saveManager { display:none; width:320px; margin-top:10px; }
+#saveManager .slot-row { display:flex; align-items:center; gap:6px; margin-bottom:8px; }
+#saveManager .slot-row span { flex:1; font-size:13px; color:#bbb; }
+#saveManager .slot-row button { padding:6px 10px; border:none; border-radius:6px; cursor:pointer; font-size:12px; }
+</style>
+</head>
+<body>
+
+<div id="mainMenu">
+  <h1>The Tic-Tac-Toe Solver</h1>
+  <p class="subtitle">Input your board state and get AI-powered move recommendations to dominate Tic-Tac-Toe.</p>
+  <div class="menu-buttons">
+    <button id="startBtn" onclick="showModeSelect()">New Game</button>
+    <button id="continueBtn" onclick="showSaveSlots('load')" style="display:none; background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; box-shadow: 0 4px 20px rgba(34,197,94,0.3);">Continue Game</button>
+    <button onclick="showSaveManager()" style="background:#1e1e2e;color:#aaa;border:1px solid #333;">Manage Saves</button>
+    <button onclick="showThemes()" style="background:#1e1e2e;color:#aaa;border:1px solid #333;">🎨 Themes</button>
+    <button onclick="showHistory()" style="background:#1e1e2e;color:#aaa;border:1px solid #333;">📊 Game History</button>
+    <button onclick="exportAll()" style="background:#1e1e2e;color:#aaa;border:1px solid #333;">📦 Export All</button>
+    <button onclick="importAll()" style="background:#1e1e2e;color:#aaa;border:1px solid #333;">📥 Import All</button>
+    <button id="rulesBtn" onclick="toggleRules()" style="background:#1e1e2e;color:#aaa;border:1px solid #333;">How It Works</button>
+    <div id="rules">
+      <h3>How the Solver Works</h3>
+      <ul>
+        <li>Click cells to place marks — pieces alternate automatically based on whose turn it is</li>
+        <li>The solver runs automatically when it's your turn (set via "I am")</li>
+        <li>A ★ highlights the best cell to play</li>
+        <li>Use the <b>Remove</b> button to enter erase mode and fix mistakes</li>
+        <li>The <b>Lock</b> button prevents accidental changes to Turn/I Am settings</li>
+      </ul>
+      <h3 style="margin-top:14px;">AI Algorithm</h3>
+      <ul>
+        <li><b>Regular TTT:</b> Perfect play via full-depth Minimax — it will never lose</li>
+        <li><b>Ultimate TTT:</b> Minimax with Alpha-Beta pruning, adaptive depth (3–5 levels depending on available moves)</li>
+        <li>Evaluates board control, center dominance, and sub-board wins</li>
+        <li>Prunes losing branches early for faster results</li>
+      </ul>
+      <h3 style="margin-top:14px;">Tips</h3>
+      <ul>
+        <li>Set "I am" to your piece before starting — the solver auto-fires on your turn</li>
+        <li>Input your opponent's moves as they play, and follow the ★</li>
+        <li>Coordinates use chess-style notation (A1–I9 for Ultimate, A1–C3 for regular)</li>
+      </ul>
+    </div>
+    <button onclick="toggleShortcuts()" style="background:#1e1e2e;color:#aaa;border:1px solid #333;">⌨️ Shortcuts</button>
+    <button onclick="downloadBoardPDF()" style="background:#1e1e2e;color:#aaa;border:1px solid #333;">📄 Print Board (PDF)</button>
+  </div>
+  <div id="themeSelect" style="display:none; width:280px; margin-top:10px;">
+    <p style="font-size:13px;color:#888;margin-bottom:10px;text-align:center;">Choose a theme:</p>
+    <div id="themeButtons" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <button onclick="hideThemes()" style="margin-top:10px;width:100%;padding:10px;border-radius:8px;background:#1e1e2e;color:#aaa;border:1px solid #333;cursor:pointer;">Back</button>
+  </div>
+  <div id="shortcuts" style="display:none; max-width:400px; background:#1a1a2a; padding:20px; border-radius:12px; border:1px solid #2a2a3a; font-size:13px; line-height:1.8; margin-top:10px;">
+    <h3 style="color:#4af;margin-bottom:8px;">Keyboard Shortcuts</h3>
+    <table style="width:100%;color:#bbb;">
+      <tr><td><kbd style="background:#333;padding:2px 6px;border-radius:4px;">R</kbd></td><td>Toggle Remove mode</td></tr>
+      <tr><td><kbd style="background:#333;padding:2px 6px;border-radius:4px;">L</kbd></td><td>Toggle Lock</td></tr>
+      <tr><td><kbd style="background:#333;padding:2px 6px;border-radius:4px;">S</kbd></td><td>Save game</td></tr>
+      <tr><td><kbd style="background:#333;padding:2px 6px;border-radius:4px;">Z</kbd></td><td>Undo last move</td></tr>
+      <tr><td><kbd style="background:#333;padding:2px 6px;border-radius:4px;">Esc</kbd></td><td>Back to menu</td></tr>
+      <tr><td><kbd style="background:#333;padding:2px 6px;border-radius:4px;">T</kbd></td><td>Cycle theme</td></tr>
+    </table>
+  </div>
+  <div id="historyPanel" style="display:none; width:320px; margin-top:10px; max-height:400px; overflow-y:auto;">
+    <p style="font-size:13px;color:#888;margin-bottom:10px;text-align:center;">Game History</p>
+    <div id="historyList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    <div style="display:flex;gap:6px;margin-top:10px;">
+      <button onclick="clearHistory()" style="flex:1;padding:10px;border-radius:8px;background:#2a1a1a;color:#f77;border:1px solid #3a2020;cursor:pointer;">Clear History</button>
+      <button onclick="hideHistory()" style="flex:1;padding:10px;border-radius:8px;background:#1e1e2e;color:#aaa;border:1px solid #333;cursor:pointer;">Back</button>
+    </div>
+  </div>
+  <div id="modeSelect" style="display:none; width:280px; margin-top:10px;">
+    <p style="font-size:13px;color:#888;margin-bottom:10px;text-align:center;">Choose game mode:</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button onclick="selectMode('ttt')" style="width:100%;padding:14px;border-radius:10px;border:1px solid #333;cursor:pointer;font-size:14px;font-weight:500;background:#1e1e2e;color:#ccc;">Tic-Tac-Toe</button>
+      <button onclick="selectMode('uttt')" style="width:100%;padding:14px;border-radius:10px;border:1px solid #333;cursor:pointer;font-size:14px;font-weight:500;background:#1e1e2e;color:#ccc;">Ultimate Tic-Tac-Toe</button>
+      <button onclick="selectMode('uuttt')" style="width:100%;padding:14px;border-radius:10px;border:1px solid #333;cursor:pointer;font-size:14px;font-weight:500;background:#1e1e2e;color:#ccc;">Ultimate Ultimate Tic-Tac-Toe</button>
+      <button onclick="hideModeSelect()" style="width:100%;padding:10px;border-radius:8px;background:#1e1e2e;color:#aaa;border:1px solid #333;cursor:pointer;">Cancel</button>
+    </div>
+  </div>
+  <div id="saveSlots" style="display:none; width:280px; margin-top:10px;">
+    <p style="font-size:13px;color:#888;margin-bottom:10px;text-align:center;" id="slotPrompt"></p>
+    <div id="slotButtons" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <button onclick="hideSaveSlots()" style="margin-top:10px;width:100%;padding:10px;border-radius:8px;background:#1e1e2e;color:#aaa;border:1px solid #333;cursor:pointer;">Cancel</button>
+  </div>
+  <div id="saveManager">
+    <p style="font-size:13px;color:#888;margin-bottom:10px;text-align:center;">Save Management</p>
+    <div id="saveManagerSlots"></div>
+    <button onclick="hideSaveManager()" style="margin-top:10px;width:100%;padding:10px;border-radius:8px;background:#1e1e2e;color:#aaa;border:1px solid #333;cursor:pointer;">Back</button>
+  </div>
+</div>
+
+<div id="solver">
+  <h2 id="solverTitle">Board Setup</h2>
+  <div class="toolbar">
+    <span class="toolbar-label">Turn</span>
+    <div class="toggle-group">
+      <button id="turnX" class="active-x" onclick="setTurn('X')">X</button>
+      <button id="turnO" onclick="setTurn('O')">O</button>
+    </div>
+    <span class="toolbar-label" style="margin-left:10px;">I am</span>
+    <div class="toggle-group">
+      <button id="meX" class="active-x" onclick="setMe('X')">X</button>
+      <button id="meO" onclick="setMe('O')">O</button>
+    </div>
+    <span class="toolbar-label" style="margin-left:10px;">Colors</span>
+    <input type="color" id="colorX" class="color-input" value="#4499ff" onchange="setColorX(this.value)" title="X color">
+    <input type="color" id="colorO" class="color-input" value="#ff7777" onchange="setColorO(this.value)" title="O color">
+    <input type="color" id="colorActive" class="color-input" value="#4aff64" onchange="setColorActive(this.value)" title="Active board color">
+  </div>
+  <button id="lockBtn" onclick="toggleLock()" style="padding:6px 12px;border:none;border-radius:6px;cursor:pointer;font-size:13px;background:#333;color:#aaa;margin-top:-4px;">🔓</button>
+  <div class="action-bar">
+    <button id="removeBtn" onclick="toggleRemove()" style="background:#2a1a1a;color:#f77;border:1px solid #3a2020;">Remove</button>
+    <button id="clearBtn" onclick="clearBoard()">Clear</button>
+    <button onclick="toggleMoveLog()" style="background:#1e1e2e;color:#aaa;border:1px solid #333;">📋 Moves</button>
+    <button id="backBtn" onclick="goToMenu()">← Menu</button>
+  </div>
+  <div id="moveLogPanel" style="display:none;width:100%;max-width:420px;max-height:200px;overflow-y:auto;background:var(--theme-card,#1a1a2a);border:1px solid var(--theme-border,#2a2a3a);border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="color:#888;font-weight:600;">Move Log</span>
+      <span id="moveCount" style="color:#666;">0 moves</span>
+    </div>
+    <div id="moveLogList" style="display:flex;flex-direction:column;gap:3px;"></div>
+  </div>
+  <div id="activeInfo"></div>
+  <div id="boardWrapper">
+    <div></div>
+    <div id="colLabels"></div>
+    <div id="rowLabels"></div>
+    <div id="megaBoard"></div>
+  </div>
+  <div id="info"></div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3 id="modalTitle">Confirm</h3>
+    <p id="modalMsg">Are you sure?</p>
+    <div class="modal-buttons">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-confirm" id="modalConfirmBtn" onclick="modalConfirmAction()">Confirm</button>
+    </div>
+  </div>
+</div>
+<div id="gameEndBanner" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;z-index:99;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.8);animation:fadeIn 0.3s;">
+  <div style="text-align:center;animation:popIn 0.4s;">
+    <div id="gameEndIcon" style="font-size:80px;margin-bottom:10px;"></div>
+    <div id="gameEndText" style="font-size:36px;font-weight:bold;margin-bottom:20px;"></div>
+    <button onclick="dismissBanner()" style="padding:12px 30px;border:none;border-radius:10px;background:#4af;color:#000;font-size:16px;font-weight:600;cursor:pointer;">OK</button>
+  </div>
+</div>
+
+<script>
+let colorX = localStorage.getItem('uttt-colorX') || '#4499ff';
+let colorO = localStorage.getItem('uttt-colorO') || '#ff7777';
+let colorActive = localStorage.getItem('uttt-colorActive') || '#4aff64';
+document.documentElement.style.setProperty('--color-x', colorX);
+document.documentElement.style.setProperty('--color-o', colorO);
+document.documentElement.style.setProperty('--color-active', colorActive);
+
+function setColorX(c){ colorX=c; document.documentElement.style.setProperty('--color-x',c); localStorage.setItem('uttt-colorX',c); }
+function setColorO(c){ colorO=c; document.documentElement.style.setProperty('--color-o',c); localStorage.setItem('uttt-colorO',c); }
+function setColorActive(c){ colorActive=c; document.documentElement.style.setProperty('--color-active',c); localStorage.setItem('uttt-colorActive',c); }
+document.getElementById('colorX').value=colorX;
+document.getElementById('colorO').value=colorO;
+document.getElementById('colorActive').value=colorActive;
+
+// Modal system
+let modalCallback=null;
+function showModal(title,msg,confirmText,cb){
+  document.getElementById('modalTitle').textContent=title;
+  document.getElementById('modalMsg').textContent=msg;
+  document.getElementById('modalConfirmBtn').textContent=confirmText||'Confirm';
+  modalCallback=cb;
+  document.getElementById('modalOverlay').classList.add('show');
+}
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('show'); modalCallback=null; }
+function modalConfirmAction(){ if(modalCallback) modalCallback(); closeModal(); }
+
+// Save Manager
+function showSaveManager(){
+  document.getElementById('saveManager').style.display='block';
+  document.querySelector('.menu-buttons').style.display='none';
+  const container=document.getElementById('saveManagerSlots');
+  container.innerHTML='';
+  for(let i=1;i<=3;i++){
+    const data=localStorage.getItem('uttt-slot-'+i);
+    const row=document.createElement('div'); row.className='slot-row';
+    const label=document.createElement('span');
+    if(data){
+      const parsed=JSON.parse(data);
+      const modeName=parsed.gameMode==='ttt'?'TTT':parsed.gameMode==='uttt'?'Ultimate TTT':'UU TTT';
+      const moves=countMoves(parsed.board,parsed.gameMode);
+      label.textContent=`Slot ${i}: ${modeName} (${moves} moves)`;
+    } else { label.textContent=`Slot ${i}: Empty`; }
+    row.appendChild(label);
+    if(data){
+      const expBtn=document.createElement('button');
+      expBtn.textContent='Export';
+      expBtn.style.background='#1a2a1a'; expBtn.style.color='#8f8';
+      expBtn.onclick=(()=>{const d=data,idx=i; return()=>exportSave(idx,d);})();
+      row.appendChild(expBtn);
+      const delBtn=document.createElement('button');
+      delBtn.textContent='Delete';
+      delBtn.style.background='#2a1a1a'; delBtn.style.color='#f77';
+      delBtn.onclick=(()=>{const idx=i; return()=>showModal('Delete Save',`Delete slot ${idx}? This cannot be undone.`,'Delete',()=>{localStorage.removeItem('uttt-slot-'+idx);showSaveManager();checkSavedGame();});})();
+      row.appendChild(delBtn);
+    }
+    const impBtn=document.createElement('button');
+    impBtn.textContent='Import';
+    impBtn.style.background='#1a1a2a'; impBtn.style.color='#4af';
+    impBtn.onclick=(()=>{const idx=i; return()=>importSave(idx);})();
+    row.appendChild(impBtn);
+    container.appendChild(row);
+  }
+}
+function hideSaveManager(){ document.getElementById('saveManager').style.display='none'; document.querySelector('.menu-buttons').style.display='flex'; }
+function exportSave(slot,data){
+  const blob=new Blob([data],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`ttt-save-slot${slot}.json`;
+  a.click();
+}
+function importSave(slot){
+  const input=document.createElement('input');
+  input.type='file'; input.accept='.json';
+  input.onchange=e=>{
+    const file=e.target.files[0]; if(!file) return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      try{
+        JSON.parse(ev.target.result);
+        localStorage.setItem('uttt-slot-'+slot,ev.target.result);
+        showSaveManager(); checkSavedGame();
+      }catch(err){ alert('Invalid save file'); }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+let currentSlot = null;
+let gameMode = 'uttt'; // 'uttt' or 'ttt'
+
+function showModeSelect(){ showPanel('modeSelect'); }
+function hideModeSelect(){ hidePanel('modeSelect'); }
+function showPanel(id){ document.getElementById(id).style.display='block'; document.querySelector('.menu-buttons').style.display='none'; }
+function hidePanel(id){ document.getElementById(id).style.display='none'; document.querySelector('.menu-buttons').style.display='flex'; }
+function selectMode(mode){ gameMode=mode; hideModeSelect(); showSaveSlots('new'); }
+
+function showSaveSlots(mode){
+  document.getElementById('saveSlots').style.display='block';
+  document.querySelector('.menu-buttons').style.display='none';
+  document.getElementById('modeSelect').style.display='none';
+  const prompt=document.getElementById('slotPrompt');
+  const container=document.getElementById('slotButtons');
+  container.innerHTML='';
+  prompt.textContent=mode==='new'?'Select a save slot:':'Select a save to load:';
+  for(let i=1;i<=3;i++){
+    const key='uttt-slot-'+i;
+    const data=localStorage.getItem(key);
+    const btn=document.createElement('button');
+    btn.style.cssText='width:100%;padding:14px;border-radius:10px;border:1px solid #333;cursor:pointer;font-size:14px;font-weight:500;transition:transform 0.1s;';
+    if(data){
+      const parsed=JSON.parse(data);
+      const label=parsed.gameMode==='ttt'?'Tic-Tac-Toe':parsed.gameMode==='uttt'?'Ultimate Tic-Tac-Toe':'UU Tic-Tac-Toe';
+      const moves=countMoves(parsed.board,parsed.gameMode);
+      btn.textContent=`Slot ${i} — ${label} (${moves} moves)`;
+      btn.style.background='#1a2a1a'; btn.style.color='#8f8';
+    } else {
+      btn.textContent=`Slot ${i} — Empty`;
+      btn.style.background='#1e1e2e'; btn.style.color='#666';
+      if(mode==='load'){ btn.style.opacity='0.4'; btn.style.cursor='not-allowed'; }
+    }
+    btn.onmouseenter=()=>{btn.style.transform='translateY(-1px)';};
+    btn.onmouseleave=()=>{btn.style.transform='';};
+    btn.onclick=()=>{
+      if(mode==='load'&&!data) return;
+      if(mode==='new'&&data){
+        showModal('Overwrite Save',`Slot ${i} has an existing save. Overwrite it?`,'Overwrite',()=>{
+          currentSlot=i; hideSaveSlots();
+          board=newBoard();
+          activeBoard=null; activeMedium=null; bestMoveCell=null; currentTurn='X'; gameMoveLog=[]; moveHistory=[];
+          const pl=settingsLocked; settingsLocked=false; setTurn('X'); settingsLocked=pl;
+          startSolver(); saveGame(); renderMoveLog();
+        });
+        return;
+      }
+      currentSlot=i;
+      hideSaveSlots();
+      if(mode==='new'){
+        board=newBoard();
+        activeBoard=null; activeMedium=null; bestMoveCell=null; currentTurn='X'; gameMoveLog=[]; moveHistory=[];
+        const pl=settingsLocked; settingsLocked=false; setTurn('X'); settingsLocked=pl;
+        startSolver(); saveGame(); renderMoveLog();
+      }
+      else{ loadGame(i); startSolver(); }
+    };
+    container.appendChild(btn);
+  }
+}
+function hideSaveSlots(){ hidePanel('saveSlots'); }
+function hideSaveManager(){ hidePanel('saveManager'); }
+function hideThemes(){ hidePanel('themeSelect'); }
+function hideHistory(){ hidePanel('historyPanel'); }
+
+function startSolver(){ 
+  document.getElementById('mainMenu').style.display='none'; 
+  document.getElementById('solver').style.display='flex';
+  document.getElementById('solverTitle').textContent=gameMode==='ttt'?'Tic-Tac-Toe':gameMode==='uttt'?'Ultimate Tic-Tac-Toe':'Ultimate Ultimate Tic-Tac-Toe';
+  render(); 
+}
+function goToMenu(){ saveGame(); document.getElementById('solver').style.display='none'; document.getElementById('mainMenu').style.display='flex'; checkSavedGame(); }
+function toggleRules(){ const r=document.getElementById('rules'); r.style.display=r.style.display==='none'?'block':'none'; }
+
+function saveGame(){
+  if(!currentSlot) currentSlot=1;
+  const data={board,currentTurn,myPiece,activeBoard,activeMedium,gameMode};
+  localStorage.setItem('uttt-slot-'+currentSlot,JSON.stringify(data));
+}
+function loadGame(slot){
+  const raw=localStorage.getItem('uttt-slot-'+slot);
+  if(!raw) return;
+  const data=JSON.parse(raw);
+  gameMode=data.gameMode||'uttt';
+  board=data.board; currentTurn=data.currentTurn;
+  myPiece=data.myPiece; activeBoard=data.activeBoard; activeMedium=data.activeMedium||null; bestMoveCell=null;
+  setTurn(currentTurn); setMe(myPiece);
+}
+function checkSavedGame(){
+  const btn=document.getElementById('continueBtn');
+  let hasAny=false;
+  for(let i=1;i<=3;i++) if(localStorage.getItem('uttt-slot-'+i)) hasAny=true;
+  btn.style.display=hasAny?'block':'none';
+}
+setInterval(saveGame,15000);
+checkSavedGame();
+
+let board = Array.from({length:3},()=>Array.from({length:3},()=>Array.from({length:3},()=>Array(3).fill(''))));
+let currentTurn = 'X', myPiece = 'X', activeBoard = null, activeMedium = null, bestMoveCell = null, settingsLocked = false, removeMode = false;
+
+function toggleRemove(){
+  removeMode=!removeMode;
+  const btn=document.getElementById('removeBtn');
+  btn.textContent=removeMode?'🗑️ REMOVE ON':'Remove';
+  btn.style.background=removeMode?'#f55':'#2a1a1a';
+  btn.style.color=removeMode?'#fff':'#f77';
+  document.getElementById('megaBoard').style.outline=removeMode?'3px solid #f55':'none';
+}
+function toggleLock(){
+  settingsLocked=!settingsLocked;
+  document.getElementById('lockBtn').textContent=settingsLocked?'🔒':'🔓';
+  document.getElementById('lockBtn').style.background=settingsLocked?'#2a1a1a':'#333';
+  document.getElementById('lockBtn').style.color=settingsLocked?'#f77':'#aaa';
+  const toolbar=document.querySelector('.toolbar');
+  toolbar.style.opacity=settingsLocked?'0.5':'1';
+  toolbar.style.pointerEvents=settingsLocked?'none':'auto';
+  document.getElementById('lockBtn').style.opacity='1';
+  document.getElementById('lockBtn').style.pointerEvents='auto';
+}
+function setTurn(t) {
+  if(settingsLocked) return;
+  currentTurn = t;
+  document.getElementById('turnX').className = t==='X'?'active-x':'';
+  document.getElementById('turnO').className = t==='O'?'active-o':'';
+}
+function setMe(m) {
+  if(settingsLocked) return;
+  myPiece = m;
+  document.getElementById('meX').className = m==='X'?'active-x':'';
+  document.getElementById('meO').className = m==='O'?'active-o':'';
+}
+function clearBoard() {
+  showModal('Clear Board','Clear the entire board? This cannot be undone.','Clear',()=>{
+    board=newBoard();
+    activeBoard = null; activeMedium = null; bestMoveCell = null; gameMoveLog=[]; moveHistory=[];
+    document.getElementById('info').textContent = '';
+    renderMoveLog(); render(); saveGame();
+  });
+}
+function makeUUBoard(){ return Array.from({length:3},()=>Array.from({length:3},()=>Array.from({length:3},()=>Array.from({length:3},()=>Array.from({length:3},()=>Array(3).fill('')))))); }
+function newBoard(){
+  if(gameMode==='ttt') return Array.from({length:3},()=>Array(3).fill(''));
+  if(gameMode==='uttt') return Array.from({length:3},()=>Array.from({length:3},()=>Array.from({length:3},()=>Array(3).fill(''))));
+  return makeUUBoard();
+}
+function checkWin(grid) {
+  for(let i=0;i<3;i++){
+    if(grid[i][0]&&grid[i][0]===grid[i][1]&&grid[i][1]===grid[i][2]) return grid[i][0];
+    if(grid[0][i]&&grid[0][i]===grid[1][i]&&grid[1][i]===grid[2][i]) return grid[0][i];
+  }
+  if(grid[0][0]&&grid[0][0]===grid[1][1]&&grid[1][1]===grid[2][2]) return grid[0][0];
+  if(grid[0][2]&&grid[0][2]===grid[1][1]&&grid[1][1]===grid[2][0]) return grid[0][2];
+  return null;
+}
+function isFull(grid){ return grid.every(r=>r.every(c=>c!=='')); }
+function getMetaBoard(){
+  let meta=Array.from({length:3},()=>Array(3).fill(''));
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+    let w=checkWin(board[r][c]);
+    if(w) meta[r][c]=w;
+    else if(isFull(board[r][c])) meta[r][c]='D';
+  }
+  return meta;
+}
+function isPlayable(br,bc,meta){
+  if(meta[br][bc]) return false;
+  if(!activeBoard) return true;
+  return activeBoard[0]===br&&activeBoard[1]===bc;
+}
+function render(){
+  if(gameMode==='ttt') return renderTTT();
+  if(gameMode==='uuttt') return renderUUTTT();
+  const mb=document.getElementById('megaBoard'); mb.innerHTML='';
+  mb.style.gridTemplateColumns='repeat(3,1fr)';
+  const meta=getMetaBoard();
+  const cl=document.getElementById('colLabels'); cl.innerHTML='';
+  cl.style.gridTemplateColumns='repeat(9,1fr)';
+  for(let i=1;i<=9;i++){const s=document.createElement('span');s.textContent=i;cl.appendChild(s);}
+  const rl=document.getElementById('rowLabels'); rl.innerHTML='';
+  rl.style.gridTemplateRows='repeat(9,1fr)';
+  const rowLetters='ABCDEFGHI';
+  for(let i=0;i<9;i++){const s=document.createElement('span');s.textContent=rowLetters[i];rl.appendChild(s);}
+  for(let br=0;br<3;br++)for(let bc=0;bc<3;bc++){
+    const div=document.createElement('div'); div.className='sub-board';
+    const playable=isPlayable(br,bc,meta);
+    if(meta[br][bc]==='X') div.classList.add('won-x');
+    else if(meta[br][bc]==='O') div.classList.add('won-o');
+    else if(meta[br][bc]==='D') div.classList.add('drawn');
+    if(playable&&!meta[br][bc]) div.classList.add('active-board');
+    if(!playable&&!meta[br][bc]) div.classList.add('locked');
+    for(let sr=0;sr<3;sr++)for(let sc=0;sc<3;sc++){
+      const cell=document.createElement('div'); cell.className='cell';
+      if(!playable) cell.classList.add('locked');
+      const v=board[br][bc][sr][sc];
+      if(v==='X'){cell.textContent='X';cell.classList.add('x');}
+      else if(v==='O'){cell.textContent='O';cell.classList.add('o');}
+      if(bestMoveCell&&bestMoveCell[0]===br&&bestMoveCell[1]===bc&&bestMoveCell[2]===sr&&bestMoveCell[3]===sc){
+        cell.classList.add('best-move'); if(!v) cell.textContent='★';
+      }
+      cell.onclick=()=>cellClick(br,bc,sr,sc);
+      div.appendChild(cell);
+    }
+    mb.appendChild(div);
+  }
+  const abInfo=activeBoard?`Board [${activeBoard[0]},${activeBoard[1]}]`:'Any board';
+  document.getElementById('activeInfo').textContent=`Active: ${abInfo} · Turn: ${currentTurn}`;
+}
+function renderTTT(){
+  const mb=document.getElementById('megaBoard'); mb.innerHTML='';
+  mb.style.gridTemplateColumns='repeat(3,1fr)';
+  const cl=document.getElementById('colLabels'); cl.innerHTML='';
+  cl.style.gridTemplateColumns='repeat(3,1fr)';
+  for(let i=1;i<=3;i++){const s=document.createElement('span');s.textContent=i;cl.appendChild(s);}
+  const rl=document.getElementById('rowLabels'); rl.innerHTML='';
+  rl.style.gridTemplateRows='repeat(3,1fr)';
+  const rowLetters='ABC';
+  for(let i=0;i<3;i++){const s=document.createElement('span');s.textContent=rowLetters[i];rl.appendChild(s);}
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+    const cell=document.createElement('div'); cell.className='cell';
+    cell.style.width='60px'; cell.style.height='60px'; cell.style.fontSize='28px';
+    const v=board[r][c];
+    if(v==='X'){cell.textContent='X';cell.classList.add('x');}
+    else if(v==='O'){cell.textContent='O';cell.classList.add('o');}
+    if(bestMoveCell&&bestMoveCell[0]===r&&bestMoveCell[1]===c){
+      cell.classList.add('best-move'); if(!v) cell.textContent='★';
+    }
+    cell.onclick=()=>tttCellClick(r,c);
+    mb.appendChild(cell);
+  }
+  document.getElementById('activeInfo').textContent=`Turn: ${currentTurn}`;
+}
+function cellClick(br,bc,sr,sc){
+  bestMoveCell=null;
+  const meta=getMetaBoard();
+  if(removeMode){
+    if(board[br][bc][sr][sc]){ pushHistory(); board[br][bc][sr][sc]=''; render(); saveGame(); }
+    return;
+  }
+  if(!isPlayable(br,bc,meta)) return;
+  if(board[br][bc][sr][sc]) return;
+  pushHistory();
+  board[br][bc][sr][sc]=currentTurn;
+  logMove(currentTurn,[br,bc,sr,sc]);
+  const nextTurn=currentTurn==='X'?'O':'X';
+  const prevLock=settingsLocked; settingsLocked=false;
+  setTurn(nextTurn);
+  settingsLocked=prevLock;
+  currentTurn=nextTurn;
+  const nm=getMetaBoard();
+  activeBoard=nm[sr][sc]?null:[sr,sc];
+  document.getElementById('info').textContent='';
+  render();
+  saveGame();
+  if(currentTurn===myPiece) setTimeout(solve,100);
+}
+function getMoves(brd,active,meta){
+  let moves=[], targets=[];
+  if(active&&!meta[active[0]][active[1]]) targets=[active];
+  else{ for(let r=0;r<3;r++)for(let c=0;c<3;c++) if(!meta[r][c]) targets.push([r,c]); }
+  for(const[br,bc]of targets)
+    for(let sr=0;sr<3;sr++)for(let sc=0;sc<3;sc++)
+      if(!brd[br][bc][sr][sc]) moves.push([br,bc,sr,sc]);
+  return moves;
+}
+function cloneBoard(b){return b.map(r=>r.map(c=>c.map(row=>[...row])));}
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function flat3(g){return[g[0][0],g[0][1],g[0][2],g[1][0],g[1][1],g[1][2],g[2][0],g[2][1],g[2][2]];}
+function posW(r,c){return(r===1&&c===1)?1.5:((r+c)%2===0)?1.2:1.0;}
+function countLine(vals,p,o){const pp=vals.filter(x=>x===p).length,oo=vals.filter(x=>x===o).length,ee=vals.filter(x=>!x||x==='').length;return{pp,oo,ee,blocked:pp>0&&oo>0};}
+function lineThreats(flat,p,o){
+  let s=0;
+  for(const[a,b,c]of LINES){
+    const{pp,oo,ee,blocked}=countLine([flat[a]||'',flat[b]||'',flat[c]||''],p,o);
+    if(blocked)continue;
+    if(pp===2&&ee>=1)s+=10;else if(pp===1)s+=1;
+    if(oo===2&&ee>=1)s-=10;else if(oo===1)s-=1;
+  }
+  if(flat[4]===p)s+=3;else if(flat[4]===o)s-=3;
+  for(const i of[0,2,6,8]){if(flat[i]===p)s+=1;else if(flat[i]===o)s-=1;}
+  return s;
+}
+function evalGrid(g,p,o){return lineThreats(flat3(g),p,o);}
+function getMetaFromBoard(brd){
+  const m=Array.from({length:3},()=>Array(3).fill(''));
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++){const w=checkWin(brd[r][c]);m[r][c]=w||(isFull(brd[r][c])?'D':'');}
+  return m;
+}
+function evaluate(meta,player,brd){
+  const opp=player==='X'?'O':'X',mw=checkWin(meta);
+  if(mw===player)return 10000;if(mw===opp)return-10000;
+  let s=0;const mf=flat3(meta);
+  for(const[a,b,c]of LINES){
+    const v=[mf[a]||'',mf[b]||'',mf[c]||''],p=v.filter(x=>x===player).length,o=v.filter(x=>x===opp).length,d=v.filter(x=>x==='D').length,e=3-p-o-d;
+    if(p>0&&o===0&&d===0){s+=p===2&&e===1?500:30;}
+    if(o>0&&p===0&&d===0){s-=o===2&&e===1?450:25;}
+  }
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+    const w=posW(r,c);
+    if(meta[r][c]===player)s+=80*w;
+    else if(meta[r][c]===opp)s-=80*w;
+    else if(!meta[r][c]&&brd){
+      s+=evalGrid(brd[r][c],player,opp)*0.8*w;
+      const sf=flat3(brd[r][c]);
+      for(const[a,b,cc]of LINES){const v=[sf[a],sf[b],sf[cc]],pp=v.filter(x=>x===player).length,ee=v.filter(x=>!x).length;if(pp===2&&ee===1)s+=12*w;const oo=v.filter(x=>x===opp).length;if(oo===2&&ee===1)s-=10*w;}
+    }
+  }
+  return s;
+}
+function orderMoves(moves,brd,active,meta,player){
+  const opp=player==='X'?'O':'X';
+  return moves.map(m=>{const[br,bc,sr,sc]=m;let p=0;
+    brd[br][bc][sr][sc]=player;if(checkWin(brd[br][bc])===player){p+=5000;const nm=getMetaFromBoard(brd);if(checkWin(nm)===player)p+=50000;}
+    brd[br][bc][sr][sc]=opp;if(checkWin(brd[br][bc])===opp)p+=3000;
+    brd[br][bc][sr][sc]=player;const nm=getMetaFromBoard(brd);
+    if(nm[sr][sc])p-=100;else{const ss=evalGrid(brd[sr][sc],player,opp);if(ss>15)p+=50;if(ss<-15)p-=80;}
+    if(sr===1&&sc===1)p+=15;if((sr%2===0)&&(sc%2===0))p+=8;if(br===1&&bc===1)p+=20;
+    brd[br][bc][sr][sc]='';return{m,p};
+  }).sort((a,b)=>b.p-a.p).map(x=>x.m);
+}
+const TT=new Map(),TT_MAX=100000;
+function ttKey(brd,active,player){let k='';for(let r=0;r<3;r++)for(let c=0;c<3;c++)for(let sr=0;sr<3;sr++)for(let sc=0;sc<3;sc++)k+=brd[r][c][sr][sc]||'.';return k+(active?`${active[0]}${active[1]}`:'N')+player;}
+function minimax(brd,active,player,depth,alpha,beta,maxP){
+  const meta=getMetaFromBoard(brd),w=checkWin(meta);
+  if(w)return w===maxP?10000+depth:-10000-depth;
+  if(depth===0||meta.every(r=>r.every(c=>c!=='')))return evaluate(meta,maxP,brd);
+  let moves=getMoves(brd,active,meta);if(!moves.length)return evaluate(meta,maxP,brd);
+  const key=depth>2?ttKey(brd,active,player):null;
+  if(key&&TT.has(key)){const e=TT.get(key);if(e.d>=depth){if(e.f===0)return e.s;if(e.f===-1&&e.s<=alpha)return e.s;if(e.f===1&&e.s>=beta)return e.s;}}
+  moves=orderMoves(moves,brd,active,meta,player);
+  const opp=player==='X'?'O':'X';let best,flag;
+  if(player===maxP){best=-Infinity;flag=-1;for(const[br,bc,sr,sc]of moves){brd[br][bc][sr][sc]=player;const nm=getMetaFromBoard(brd),na=nm[sr][sc]?null:[sr,sc];const sc2=minimax(brd,na,opp,depth-1,alpha,beta,maxP);brd[br][bc][sr][sc]='';if(sc2>best)best=sc2;if(best>alpha){alpha=best;flag=0;}if(beta<=alpha){flag=1;break;}}}
+  else{best=Infinity;flag=1;for(const[br,bc,sr,sc]of moves){brd[br][bc][sr][sc]=player;const nm=getMetaFromBoard(brd),na=nm[sr][sc]?null:[sr,sc];const sc2=minimax(brd,na,opp,depth-1,alpha,beta,maxP);brd[br][bc][sr][sc]='';if(sc2<best)best=sc2;if(best<beta){beta=best;flag=0;}if(beta<=alpha){flag=-1;break;}}}
+  if(key){if(TT.size>TT_MAX)TT.clear();TT.set(key,{s:best,d:depth,f:flag});}
+  return best;
+}
+function solve(){
+  if(gameMode==='ttt')return solveTTT();if(gameMode==='uuttt')return solveUUTTT();
+  const meta=getMetaBoard(),mw=checkWin(meta);
+  if(mw){document.getElementById('info').textContent=mw===myPiece?'🏆 You won!':'😞 You lost!';recordGame(mw===myPiece?'win':'loss');return;}
+  const moves=getMoves(board,activeBoard,meta);
+  if(!moves.length){document.getElementById('info').textContent='No moves available.';return;}
+  document.getElementById('info').textContent='🤔 Thinking...';bestMoveCell=null;render();
+  setTimeout(()=>{
+    TT.clear();const brd=cloneBoard(board),opp=myPiece==='X'?'O':'X';
+    const ordered=orderMoves(moves,brd,activeBoard,meta,myPiece);
+    const maxD=ordered.length>40?5:ordered.length>20?6:ordered.length>10?7:8;
+    let bestScore=-Infinity,bestMove=ordered[0];
+    for(let d=2;d<=maxD;d++){let dB=-Infinity,dM=ordered[0];
+      for(const[br,bc,sr,sc]of ordered){brd[br][bc][sr][sc]=myPiece;const nm=getMetaFromBoard(brd),na=nm[sr][sc]?null:[sr,sc];const sc2=minimax(brd,na,opp,d-1,-Infinity,Infinity,myPiece);brd[br][bc][sr][sc]='';if(sc2>dB){dB=sc2;dM=[br,bc,sr,sc];}if(dB>=10000)break;}
+      bestMove=dM;bestScore=dB;if(bestScore>=10000)break;}
+    bestMoveCell=bestMove;const R='ABCDEFGHI',row=bestMove[0]*3+bestMove[2],col=bestMove[1]*3+bestMove[3]+1;
+    document.getElementById('info').textContent=`★ Best move: ${R[row]}${col}`;render();
+  },50);
+}
+
+// --- Regular TTT ---
+function tttCellClick(r,c){
+  bestMoveCell=null;
+  if(removeMode){
+    if(board[r][c]){ pushHistory(); board[r][c]=''; render(); saveGame(); }
+    return;
+  }
+  if(board[r][c]) return;
+  if(checkWin(board)) return;
+  pushHistory();
+  board[r][c]=currentTurn;
+  logMove(currentTurn,[r,c]);
+  const nextTurn=currentTurn==='X'?'O':'X';
+  const prevLock=settingsLocked; settingsLocked=false;
+  setTurn(nextTurn);
+  settingsLocked=prevLock;
+  currentTurn=nextTurn;
+  document.getElementById('info').textContent='';
+  render();
+  saveGame();
+  if(currentTurn===myPiece) setTimeout(solve,100);
+}
+function tttMinimax(brd,player,maxPlayer){
+  const w=checkWin(brd);
+  if(w===maxPlayer) return 10;
+  if(w&&w!==maxPlayer) return -10;
+  if(brd.every(r=>r.every(c=>c!==''))) return 0;
+  const opp=player==='X'?'O':'X';
+  if(player===maxPlayer){
+    let best=-Infinity;
+    for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+      if(!brd[r][c]){ brd[r][c]=player; best=Math.max(best,tttMinimax(brd,opp,maxPlayer)); brd[r][c]=''; }
+    }
+    return best;
+  } else {
+    let best=Infinity;
+    for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+      if(!brd[r][c]){ brd[r][c]=player; best=Math.min(best,tttMinimax(brd,opp,maxPlayer)); brd[r][c]=''; }
+    }
+    return best;
+  }
+}
+function solveTTT(){
+  const w=checkWin(board);
+  if(w){ document.getElementById('info').textContent=w===myPiece?'🏆 You won!':'😞 You lost!'; recordGame(w===myPiece?'win':'loss'); return; }
+  if(board.every(r=>r.every(c=>c!==''))){ document.getElementById('info').textContent='🤝 Draw!'; recordGame('draw'); return; }
+  document.getElementById('info').textContent='🤔 Thinking...';
+  bestMoveCell=null; render();
+  setTimeout(()=>{
+    let bestScore=-Infinity, bestMove=[0,0];
+    const opp=myPiece==='X'?'O':'X';
+    const brd=board.map(r=>[...r]);
+    for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+      if(!brd[r][c]){
+        brd[r][c]=myPiece;
+        const score=tttMinimax(brd,opp,myPiece);
+        brd[r][c]='';
+        if(score>bestScore){ bestScore=score; bestMove=[r,c]; }
+      }
+    }
+    bestMoveCell=bestMove;
+    const rowLetters='ABC';
+    document.getElementById('info').textContent=`★ Best move: ${rowLetters[bestMove[0]]}${bestMove[1]+1}`;
+    render();
+  },50);
+}
+
+// --- Themes ---
+const themes={
+  dark:{name:'Dark',bg:'#0f0f1a',card:'#1a1a2a',cell:'#1e1e2e',border:'#2a2a3a',text:'#eee',sub:'#888'},
+  midnight:{name:'Midnight Blue',bg:'#0a1628',card:'#12233d',cell:'#1a2d4a',border:'#2a4060',text:'#d0e0ff',sub:'#7090b0'},
+  forest:{name:'Forest',bg:'#0a1a0a',card:'#142814',cell:'#1a321a',border:'#2a4a2a',text:'#d0f0d0',sub:'#609060'},
+  crimson:{name:'Crimson',bg:'#1a0a0a',card:'#2a1414',cell:'#321a1a',border:'#4a2a2a',text:'#ffd0d0',sub:'#b06060'},
+  light:{name:'Light',bg:'#f0f0f5',card:'#ffffff',cell:'#e8e8f0',border:'#d0d0d8',text:'#222',sub:'#666'},
+  purple:{name:'Purple Haze',bg:'#12081e',card:'#1e1030',cell:'#261440',border:'#3a2060',text:'#e0d0ff',sub:'#9070b0'},
+};
+let currentTheme=localStorage.getItem('uttt-theme')||'dark';
+function applyTheme(t){
+  currentTheme=t; localStorage.setItem('uttt-theme',t);
+  const allThemes={...themes,...getCustomThemes()};
+  const th=allThemes[t]||themes.dark;
+  document.body.style.background=th.bg; document.body.style.color=th.text;
+  document.documentElement.style.setProperty('--theme-bg',th.bg);
+  document.documentElement.style.setProperty('--theme-card',th.card);
+  document.documentElement.style.setProperty('--theme-cell',th.cell);
+  document.documentElement.style.setProperty('--theme-border',th.border);
+  document.documentElement.style.setProperty('--theme-text',th.text);
+  document.documentElement.style.setProperty('--theme-sub',th.sub);
+}
+function showThemes(){
+  document.getElementById('themeSelect').style.display='block';
+  document.querySelector('.menu-buttons').style.display='none';
+  const container=document.getElementById('themeButtons'); container.innerHTML='';
+  const allThemes={...themes,...getCustomThemes()};
+  for(const[key,th]of Object.entries(allThemes)){
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;gap:4px;';
+    const btn=document.createElement('button');
+    btn.textContent=th.name+(key===currentTheme?' ✓':'');
+    btn.style.cssText=`flex:1;padding:12px;border-radius:10px;border:1px solid ${th.border};cursor:pointer;font-size:14px;background:${th.card};color:${th.text};`;
+    btn.onclick=()=>{applyTheme(key);showThemes();};
+    row.appendChild(btn);
+    if(key.startsWith('custom-')){
+      const del=document.createElement('button');
+      del.textContent='✕';
+      del.style.cssText='padding:12px;border-radius:10px;border:1px solid #3a2020;cursor:pointer;background:#2a1a1a;color:#f77;';
+      del.onclick=()=>{deleteCustomTheme(key);showThemes();};
+      row.appendChild(del);
+    }
+    container.appendChild(row);
+  }
+  // Add custom theme button
+  const addBtn=document.createElement('button');
+  addBtn.textContent='+ Create Custom Theme';
+  addBtn.style.cssText='width:100%;padding:12px;border-radius:10px;border:1px dashed #444;cursor:pointer;font-size:13px;background:transparent;color:#888;margin-top:8px;';
+  addBtn.onclick=showCustomThemeCreator;
+  container.appendChild(addBtn);
+}
+function getCustomThemes(){ return JSON.parse(localStorage.getItem('uttt-custom-themes')||'{}'); }
+function saveCustomThemes(t){ localStorage.setItem('uttt-custom-themes',JSON.stringify(t)); }
+function deleteCustomTheme(key){ const t=getCustomThemes(); delete t[key]; saveCustomThemes(t); if(currentTheme===key) applyTheme('dark'); }
+
+function showCustomThemeCreator(){
+  const container=document.getElementById('themeButtons');
+  container.innerHTML=`
+    <p style="font-size:12px;color:#888;margin-bottom:8px;">Create Custom Theme</p>
+    <input id="ctName" placeholder="Theme name" style="width:100%;padding:8px;border-radius:6px;border:1px solid #333;background:#111;color:#eee;margin-bottom:6px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      <label style="font-size:11px;color:#888;">Background<input type="color" id="ctBg" value="#0f0f1a" style="width:100%;height:28px;border:none;border-radius:4px;cursor:pointer;"></label>
+      <label style="font-size:11px;color:#888;">Card<input type="color" id="ctCard" value="#1a1a2a" style="width:100%;height:28px;border:none;border-radius:4px;cursor:pointer;"></label>
+      <label style="font-size:11px;color:#888;">Cell<input type="color" id="ctCell" value="#1e1e2e" style="width:100%;height:28px;border:none;border-radius:4px;cursor:pointer;"></label>
+      <label style="font-size:11px;color:#888;">Border<input type="color" id="ctBorder" value="#2a2a3a" style="width:100%;height:28px;border:none;border-radius:4px;cursor:pointer;"></label>
+      <label style="font-size:11px;color:#888;">Text<input type="color" id="ctText" value="#eeeeee" style="width:100%;height:28px;border:none;border-radius:4px;cursor:pointer;"></label>
+      <label style="font-size:11px;color:#888;">Subtitle<input type="color" id="ctSub" value="#888888" style="width:100%;height:28px;border:none;border-radius:4px;cursor:pointer;"></label>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:10px;">
+      <button onclick="saveNewCustomTheme()" style="flex:1;padding:10px;border-radius:8px;background:#22c55e;color:#fff;border:none;cursor:pointer;font-weight:600;">Save Theme</button>
+      <button onclick="showThemes()" style="flex:1;padding:10px;border-radius:8px;background:#333;color:#aaa;border:none;cursor:pointer;">Cancel</button>
+    </div>`;
+}
+function saveNewCustomTheme(){
+  const name=document.getElementById('ctName').value.trim();
+  if(!name){ alert('Enter a theme name'); return; }
+  const key='custom-'+Date.now();
+  const t=getCustomThemes();
+  t[key]={name,bg:document.getElementById('ctBg').value,card:document.getElementById('ctCard').value,cell:document.getElementById('ctCell').value,border:document.getElementById('ctBorder').value,text:document.getElementById('ctText').value,sub:document.getElementById('ctSub').value};
+  saveCustomThemes(t);
+  applyTheme(key);
+  showThemes();
+}
+function cycleTheme(){ const keys=[...Object.keys(themes),...Object.keys(getCustomThemes())]; const i=(keys.indexOf(currentTheme)+1)%keys.length; applyTheme(keys[i]); }
+function toggleShortcuts(){ const s=document.getElementById('shortcuts'); s.style.display=s.style.display==='none'?'block':'none'; }
+applyTheme(currentTheme);
+
+// --- Undo ---
+let moveHistory=[];
+let gameMoveLog=[];
+
+function toggleMoveLog(){ const p=document.getElementById('moveLogPanel'); p.style.display=p.style.display==='none'?'block':'none'; }
+function logMove(piece,coords){
+  const rowLetters=gameMode==='ttt'?'ABC':gameMode==='uttt'?'ABCDEFGHI':'ABCDEFGHIJKLMNOPQRSTUVWXYZ@';
+  let notation;
+  if(gameMode==='ttt') notation=`${rowLetters[coords[0]]}${coords[1]+1}`;
+  else if(gameMode==='uttt'){ const row=coords[0]*3+coords[2]; const col=coords[1]*3+coords[3]+1; notation=`${rowLetters[row]}${col}`; }
+  else{ const row=coords[0]*9+coords[2]*3+coords[4]; const col=coords[1]*9+coords[3]*3+coords[5]+1; notation=`${rowLetters[row]}${col}`; }
+  gameMoveLog.push({piece,notation,num:gameMoveLog.length+1});
+  renderMoveLog();
+}
+function renderMoveLog(){
+  const list=document.getElementById('moveLogList');
+  if(!list) return;
+  list.innerHTML='';
+  document.getElementById('moveCount').textContent=`${gameMoveLog.length} moves`;
+  for(const m of gameMoveLog){
+    const row=document.createElement('div');
+    row.style.cssText=`display:flex;gap:8px;padding:3px 6px;border-radius:4px;background:${m.num%2?'rgba(255,255,255,0.02)':'transparent'};`;
+    const color=m.piece==='X'?'var(--color-x)':'var(--color-o)';
+    row.innerHTML=`<span style="color:#555;width:24px;">${m.num}.</span><span style="color:${color};font-weight:600;width:20px;">${m.piece}</span><span style="color:#bbb;">${m.notation}</span>`;
+    list.appendChild(row);
+  }
+  list.scrollTop=list.scrollHeight;
+}
+function pushHistory(){ moveHistory.push(JSON.stringify({board,currentTurn,activeBoard})); }
+function undo(){
+  if(!moveHistory.length) return;
+  const prev=JSON.parse(moveHistory.pop());
+  board=prev.board; currentTurn=prev.currentTurn; activeBoard=prev.activeBoard;
+  bestMoveCell=null;
+  const pl=settingsLocked; settingsLocked=false; setTurn(currentTurn); settingsLocked=pl;
+  render(); saveGame();
+}
+
+// --- Keyboard Shortcuts ---
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('modalOverlay').classList.contains('show')) return;
+  if(document.getElementById('solver').style.display==='flex'){
+    if(e.key==='r'||e.key==='R') toggleRemove();
+    if(e.key==='l'||e.key==='L') toggleLock();
+    if(e.key==='s'||e.key==='S'){ saveGame(); document.getElementById('info').textContent='💾 Saved!'; }
+    if(e.key==='z'||e.key==='Z') undo();
+    if(e.key==='Escape') goToMenu();
+    if(e.key==='t'||e.key==='T') cycleTheme();
+  }
+});
+
+// --- Export/Import All ---
+function exportAll(){
+  const data={};
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key.startsWith('uttt-')) data[key]=localStorage.getItem(key);
+  }
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='ttt-solver-backup.json'; a.click();
+}
+function importAll(){
+  const input=document.createElement('input'); input.type='file'; input.accept='.json';
+  input.onchange=e=>{
+    const file=e.target.files[0]; if(!file) return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      try{
+        const data=JSON.parse(ev.target.result);
+        for(const[key,val]of Object.entries(data)){
+          if(key.startsWith('uttt-')) localStorage.setItem(key,val);
+        }
+        checkSavedGame();
+        applyTheme(localStorage.getItem('uttt-theme')||'dark');
+        alert('Import successful! Settings and saves restored.');
+      }catch(err){ alert('Invalid backup file'); }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+// --- Game History ---
+function getGameHistory(){ return JSON.parse(localStorage.getItem('uttt-history')||'[]'); }
+function saveGameHistory(h){ localStorage.setItem('uttt-history',JSON.stringify(h)); }
+function recordGame(result){
+  const h=getGameHistory();
+  h.unshift({date:new Date().toLocaleString(),mode:gameMode==='ttt'?'Tic-Tac-Toe':gameMode==='uttt'?'Ultimate TTT':'UU TTT',result,myPiece});
+  if(h.length>50) h.length=50;
+  saveGameHistory(h);
+  showGameEnd(result);
+}
+function showGameEnd(result){
+  const banner=document.getElementById('gameEndBanner');
+  const icon=document.getElementById('gameEndIcon');
+  const text=document.getElementById('gameEndText');
+  if(result==='win'){icon.textContent='🏆';text.textContent='YOU WIN!';text.style.color='#4f4';}
+  else if(result==='loss'){icon.textContent='😞';text.textContent='YOU LOSE';text.style.color='#f77';}
+  else{icon.textContent='🤝';text.textContent='DRAW';text.style.color='#aaa';}
+  banner.style.display='flex';
+}
+function dismissBanner(){document.getElementById('gameEndBanner').style.display='none';}
+function showHistory(){
+  document.getElementById('historyPanel').style.display='block';
+  document.querySelector('.menu-buttons').style.display='none';
+  const container=document.getElementById('historyList'); container.innerHTML='';
+  const h=getGameHistory();
+  if(!h.length){ container.innerHTML='<p style="color:#666;text-align:center;font-size:13px;">No games recorded yet.</p>'; return; }
+  let wins=0,losses=0,draws=0;
+  for(const g of h){
+    if(g.result==='win') wins++;
+    else if(g.result==='loss') losses++;
+    else draws++;
+  }
+  const stats=document.createElement('div');
+  stats.style.cssText='display:flex;gap:12px;justify-content:center;margin-bottom:12px;font-size:13px;';
+  stats.innerHTML=`<span style="color:#4f4;">W: ${wins}</span><span style="color:#f77;">L: ${losses}</span><span style="color:#aaa;">D: ${draws}</span>`;
+  container.appendChild(stats);
+  for(const g of h){
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;justify-content:space-between;padding:8px 12px;background:#111;border-radius:6px;font-size:12px;';
+    const color=g.result==='win'?'#4f4':g.result==='loss'?'#f77':'#aaa';
+    row.innerHTML=`<span style="color:#888;">${g.date}</span><span>${g.mode}</span><span style="color:${color};font-weight:600;">${g.result.toUpperCase()}</span>`;
+    container.appendChild(row);
+  }
+}
+function clearHistory(){ showModal('Clear History','Delete all game history?','Clear',()=>{localStorage.removeItem('uttt-history');showHistory();}); }
+
+// --- Helpers ---
+function countMoves(b,mode){
+  if(mode==='ttt') return b.flat().filter(x=>x).length;
+  if(mode==='uttt') return b.flat(3).filter(x=>x).length;
+  // uuttt: 6 levels deep
+  let c=0; JSON.stringify(b,(k,v)=>{if(v==='X'||v==='O')c++;return v;}); return c;
+}
+
+// --- Ultimate Ultimate TTT ---
+function renderUUTTT(){
+  const mb=document.getElementById('megaBoard'); mb.innerHTML='';
+  mb.style.gridTemplateColumns='repeat(3,1fr)';
+  const cl=document.getElementById('colLabels'); cl.innerHTML='';
+  cl.style.gridTemplateColumns='repeat(27,1fr)';
+  for(let i=1;i<=27;i++){const s=document.createElement('span');s.textContent=i;s.style.fontSize='9px';cl.appendChild(s);}
+  const rl=document.getElementById('rowLabels'); rl.innerHTML='';
+  rl.style.gridTemplateRows='repeat(27,1fr)';
+  const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ@';
+  for(let i=0;i<27;i++){const s=document.createElement('span');s.textContent=letters[i];s.style.fontSize='9px';rl.appendChild(s);}
+
+  for(let br=0;br<3;br++)for(let bc=0;bc<3;bc++){
+    const bigDiv=document.createElement('div');
+    bigDiv.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:8px;background:var(--theme-cell,#111118);';
+    const bigActive=(!activeBoard||( activeBoard[0]===br&&activeBoard[1]===bc));
+    if(bigActive) bigDiv.style.boxShadow='inset 0 0 0 2px color-mix(in srgb, var(--color-active) 30%, transparent)';
+    else bigDiv.style.opacity='0.4';
+    // check if big cell is won
+    const bigMeta=getUUBigMeta();
+    if(bigMeta[br][bc]){
+      bigDiv.style.background=bigMeta[br][bc]==='X'?'color-mix(in srgb, var(--color-x) 15%, var(--theme-cell,#111118))':'color-mix(in srgb, var(--color-o) 15%, var(--theme-cell,#111118))';
+      bigDiv.style.opacity='0.6';
+    }
+    for(let mr=0;mr<3;mr++)for(let mc=0;mc<3;mc++){
+      const medDiv=document.createElement('div');
+      medDiv.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;border-radius:5px;background:rgba(0,0,0,0.2);';
+      const medActive=bigActive&&(!activeMedium||(activeMedium[0]===mr&&activeMedium[1]===mc));
+      if(medActive&&!bigMeta[br][bc]) medDiv.style.background='color-mix(in srgb, var(--color-active) 10%, rgba(0,0,0,0.2))';
+      // check if medium cell is won
+      const medWin=checkWin(board[br][bc][mr][mc]);
+      if(medWin){
+        medDiv.style.background=medWin==='X'?'color-mix(in srgb, var(--color-x) 20%, rgba(0,0,0,0.2))':'color-mix(in srgb, var(--color-o) 20%, rgba(0,0,0,0.2))';
+      }
+      for(let sr=0;sr<3;sr++)for(let sc=0;sc<3;sc++){
+        const cell=document.createElement('div');
+        cell.className='cell';
+        cell.style.width='22px';cell.style.height='22px';cell.style.fontSize='11px';
+        const v=board[br][bc][mr][mc][sr][sc];
+        if(v==='X'){cell.textContent='X';cell.classList.add('x');}
+        else if(v==='O'){cell.textContent='O';cell.classList.add('o');}
+        if(bestMoveCell&&bestMoveCell[0]===br&&bestMoveCell[1]===bc&&bestMoveCell[2]===mr&&bestMoveCell[3]===mc&&bestMoveCell[4]===sr&&bestMoveCell[5]===sc){
+          cell.classList.add('best-move'); if(!v) cell.textContent='★';
+        }
+        if(!medActive||medWin||bigMeta[br][bc]){ cell.classList.add('locked'); }
+        cell.onclick=()=>uuCellClick(br,bc,mr,mc,sr,sc);
+        medDiv.appendChild(cell);
+      }
+      bigDiv.appendChild(medDiv);
+    }
+    mb.appendChild(bigDiv);
+  }
+  const abInfo=activeBoard?`Big[${activeBoard[0]},${activeBoard[1]}]`:'Any';
+  const amInfo=activeMedium?`Med[${activeMedium[0]},${activeMedium[1]}]`:'Any';
+  document.getElementById('activeInfo').textContent=`Big: ${abInfo} · Med: ${amInfo} · Turn: ${currentTurn}`;
+}
+
+function getUUBigMeta(){
+  const meta=Array.from({length:3},()=>Array(3).fill(''));
+  for(let br=0;br<3;br++)for(let bc=0;bc<3;bc++){
+    const medMeta=Array.from({length:3},()=>Array(3).fill(''));
+    for(let mr=0;mr<3;mr++)for(let mc=0;mc<3;mc++){
+      const w=checkWin(board[br][bc][mr][mc]);
+      if(w) medMeta[mr][mc]=w;
+      else if(isFull(board[br][bc][mr][mc])) medMeta[mr][mc]='D';
+    }
+    const bw=checkWin(medMeta);
+    if(bw) meta[br][bc]=bw;
+    else if(medMeta.every(r=>r.every(c=>c!==''))) meta[br][bc]='D';
+  }
+  return meta;
+}
+
+function uuCellClick(br,bc,mr,mc,sr,sc){
+  bestMoveCell=null;
+  const bigMeta=getUUBigMeta();
+  if(bigMeta[br][bc]) return;
+  const medWin=checkWin(board[br][bc][mr][mc]);
+  if(medWin) return;
+  if(removeMode){
+    if(board[br][bc][mr][mc][sr][sc]){ pushHistory(); board[br][bc][mr][mc][sr][sc]=''; render(); saveGame(); }
+    return;
+  }
+  // check constraints
+  if(activeBoard&&(activeBoard[0]!==br||activeBoard[1]!==bc)) return;
+  if(activeMedium&&(activeMedium[0]!==mr||activeMedium[1]!==mc)) return;
+  if(board[br][bc][mr][mc][sr][sc]) return;
+  pushHistory();
+  board[br][bc][mr][mc][sr][sc]=currentTurn;
+  logMove(currentTurn,[br,bc,mr,mc,sr,sc]);
+  const nextTurn=currentTurn==='X'?'O':'X';
+  const prevLock=settingsLocked; settingsLocked=false;
+  setTurn(nextTurn);
+  settingsLocked=prevLock;
+  currentTurn=nextTurn;
+  // determine next constraints
+  const newBigMeta=getUUBigMeta();
+  let nextBig=[mr,mc], nextMed=[sr,sc];
+  if(newBigMeta[nextBig[0]][nextBig[1]]){ nextBig=null; nextMed=null; }
+  else{
+    try{
+      const tw=checkWin(board[nextBig[0]][nextBig[1]][nextMed[0]][nextMed[1]]);
+      const tf=isFull(board[nextBig[0]][nextBig[1]][nextMed[0]][nextMed[1]]);
+      if(tw||tf) nextMed=null;
+    }catch(e){ nextMed=null; }
+  }
+  activeBoard=nextBig; activeMedium=nextMed;
+  document.getElementById('info').textContent='';
+  render(); saveGame();
+  if(currentTurn===myPiece) setTimeout(solve,100);
+}
+
+function solveUUTTT(){
+  const bigMeta=getUUBigMeta(),bw=checkWin(bigMeta);
+  if(bw){document.getElementById('info').textContent=bw===myPiece?'🏆 You won!':'😞 You lost!';recordGame(bw===myPiece?'win':'loss');return;}
+  let moves=getUUMoves(board,activeBoard,activeMedium,bigMeta);
+  if(!moves.length){document.getElementById('info').textContent='No moves available.';return;}
+  document.getElementById('info').textContent='🤔 Thinking...';bestMoveCell=null;render();
+  setTimeout(()=>{
+    const opp=myPiece==='X'?'O':'X',ordered=orderUUMoves(moves,myPiece,opp);
+    const maxD=ordered.length>50?2:ordered.length>20?3:4;
+    let bestScore=-Infinity,bestMove=ordered[0];
+    for(const m of ordered){const[br,bc,mr,mc,sr,sc]=m;
+      board[br][bc][mr][mc][sr][sc]=myPiece;const nb=getUUBigMeta();
+      if(checkWin(nb)===myPiece){board[br][bc][mr][mc][sr][sc]='';bestMove=m;break;}
+      const nab=nb[mr][mc]?null:[mr,mc],nam=nab?(function(){try{const g=board[nab[0]][nab[1]][sr][sc];return(checkWin(g)||isFull(g))?null:[sr,sc];}catch(e){return null;}}()):null;
+      const s=uuMinimax(opp,maxD-1,-Infinity,Infinity,myPiece,nab,nam);
+      board[br][bc][mr][mc][sr][sc]='';if(s>bestScore){bestScore=s;bestMove=m;}}
+    bestMoveCell=bestMove;const L='ABCDEFGHIJKLMNOPQRSTUVWXYZ@',row=bestMove[0]*9+bestMove[2]*3+bestMove[4],col=bestMove[1]*9+bestMove[3]*3+bestMove[5]+1;
+    document.getElementById('info').textContent=`★ Best move: ${L[row]}${col}`;render();
+  },50);
+}
+function getUUMoves(brd,ab,am,bm){
+  const moves=[];
+  for(let br=0;br<3;br++)for(let bc=0;bc<3;bc++){if(bm[br][bc])continue;if(ab&&(ab[0]!==br||ab[1]!==bc))continue;
+    for(let mr=0;mr<3;mr++)for(let mc=0;mc<3;mc++){if(checkWin(brd[br][bc][mr][mc])||isFull(brd[br][bc][mr][mc]))continue;if(am&&(am[0]!==mr||am[1]!==mc))continue;
+      for(let sr=0;sr<3;sr++)for(let sc=0;sc<3;sc++)if(!brd[br][bc][mr][mc][sr][sc])moves.push([br,bc,mr,mc,sr,sc]);}}
+  return moves;
+}
+function orderUUMoves(moves,player,opp){
+  return moves.map(m=>{const[br,bc,mr,mc,sr,sc]=m;let p=0;
+    board[br][bc][mr][mc][sr][sc]=player;if(checkWin(board[br][bc][mr][mc])===player){p+=5000;const mm=Array.from({length:3},()=>Array(3).fill(''));for(let a=0;a<3;a++)for(let b=0;b<3;b++){const w=checkWin(board[br][bc][a][b]);if(w)mm[a][b]=w;else if(isFull(board[br][bc][a][b]))mm[a][b]='D';}if(checkWin(mm)===player)p+=50000;}
+    board[br][bc][mr][mc][sr][sc]=opp;if(checkWin(board[br][bc][mr][mc])===opp)p+=3000;
+    board[br][bc][mr][mc][sr][sc]='';
+    if(sr===1&&sc===1)p+=20;if(mr===1&&mc===1)p+=30;if(br===1&&bc===1)p+=40;
+    if((sr%2===0)&&(sc%2===0))p+=8;if((mr%2===0)&&(mc%2===0))p+=12;
+    return{m,p};}).sort((a,b)=>b.p-a.p).map(x=>x.m);
+}
+function uuMinimax(player,depth,alpha,beta,maxP,ab,am){
+  const bm=getUUBigMeta(),bw=checkWin(bm);
+  if(bw)return bw===maxP?50000+depth:-50000-depth;
+  if(depth===0)return evalUU(maxP);
+  const moves=getUUMoves(board,ab,am,bm);if(!moves.length)return evalUU(maxP);
+  const opp=player==='X'?'O':'X';
+  let ordered=depth>=2&&moves.length<=30?moves.map(m=>{const[br,bc,mr,mc,sr,sc]=m;let p=0;board[br][bc][mr][mc][sr][sc]=player;if(checkWin(board[br][bc][mr][mc])===player)p+=1000;board[br][bc][mr][mc][sr][sc]=opp;if(checkWin(board[br][bc][mr][mc])===opp)p+=800;board[br][bc][mr][mc][sr][sc]='';if(sr===1&&sc===1)p+=10;if(mr===1&&mc===1)p+=15;return{m,p};}).sort((a,b)=>b.p-a.p).map(x=>x.m):moves;
+  if(player===maxP){let best=-Infinity;for(const[br,bc,mr,mc,sr,sc]of ordered){board[br][bc][mr][mc][sr][sc]=player;const nb=getUUBigMeta(),nab=nb[mr][mc]?null:[mr,mc];let nam=null;if(nab){try{const g=board[nab[0]][nab[1]][sr][sc];nam=(checkWin(g)||isFull(g))?null:[sr,sc];}catch(e){}}best=Math.max(best,uuMinimax(opp,depth-1,alpha,beta,maxP,nab,nam));board[br][bc][mr][mc][sr][sc]='';alpha=Math.max(alpha,best);if(beta<=alpha)break;}return best;}
+  else{let best=Infinity;for(const[br,bc,mr,mc,sr,sc]of ordered){board[br][bc][mr][mc][sr][sc]=player;const nb=getUUBigMeta(),nab=nb[mr][mc]?null:[mr,mc];let nam=null;if(nab){try{const g=board[nab[0]][nab[1]][sr][sc];nam=(checkWin(g)||isFull(g))?null:[sr,sc];}catch(e){}}best=Math.min(best,uuMinimax(opp,depth-1,alpha,beta,maxP,nab,nam));board[br][bc][mr][mc][sr][sc]='';beta=Math.min(beta,best);if(beta<=alpha)break;}return best;}
+}
+function evalUU(player){
+  const opp=player==='X'?'O':'X',bm=getUUBigMeta(),bw=checkWin(bm);
+  if(bw===player)return 50000;if(bw===opp)return-50000;
+  let s=0;const bf=flat3(bm);
+  for(const[a,b,c]of LINES){const v=[bf[a]||'',bf[b]||'',bf[c]||''],p=v.filter(x=>x===player).length,o=v.filter(x=>x===opp).length,d=v.filter(x=>x==='D').length,e=3-p-o-d;
+    if(p>0&&o===0&&d===0)s+=p===2&&e===1?3000:300;if(o>0&&p===0&&d===0)s-=o===2&&e===1?2800:250;}
+  for(let br=0;br<3;br++)for(let bc=0;bc<3;bc++){const pw=posW(br,bc);
+    if(bm[br][bc]===player){s+=600*pw;continue;}if(bm[br][bc]===opp){s-=600*pw;continue;}if(bm[br][bc]==='D')continue;
+    const mm=Array.from({length:3},()=>Array(3).fill(''));
+    for(let mr=0;mr<3;mr++)for(let mc=0;mc<3;mc++){const w=checkWin(board[br][bc][mr][mc]);mm[mr][mc]=w||(isFull(board[br][bc][mr][mc])?'D':'');}
+    const mw2=checkWin(mm);if(mw2===player){s+=400*pw;continue;}if(mw2===opp){s-=400*pw;continue;}
+    const mf=flat3(mm);
+    for(const[a,b,c]of LINES){const v=[mf[a]||'',mf[b]||'',mf[c]||''],p2=v.filter(x=>x===player).length,o2=v.filter(x=>x===opp).length,d2=v.filter(x=>x==='D').length,e2=3-p2-o2-d2;
+      if(p2===2&&o2===0&&d2===0&&e2===1)s+=150*pw;else if(p2===1&&o2===0&&d2===0)s+=20*pw;
+      if(o2===2&&p2===0&&d2===0&&e2===1)s-=130*pw;else if(o2===1&&p2===0&&d2===0)s-=15*pw;}
+    for(let mr=0;mr<3;mr++)for(let mc=0;mc<3;mc++){if(mm[mr][mc])continue;const mpw=posW(mr,mc);
+      s+=evalGrid(board[br][bc][mr][mc],player,opp)*0.5*pw*mpw;
+      const sf=flat3(board[br][bc][mr][mc]);
+      for(const[a,b,c]of LINES){const v=[sf[a],sf[b],sf[c]],pp=v.filter(x=>x===player).length,oo=v.filter(x=>x===opp).length,ee=v.filter(x=>!x).length;
+        if(pp===2&&ee===1)s+=18*pw*mpw;if(oo===2&&ee===1)s-=15*pw*mpw;}}
+  }
+  return s;
+}
+
+// --- PDF Board Generator ---
+function downloadBoardPDF(){
+  const w=window.open('','_blank');
+  // Row/col labels
+  const colLabels=(n,size)=>`<tr><td style="width:18px;"></td>${Array.from({length:n},(_,i)=>`<td style="width:${size}px;text-align:center;font-size:${n>9?'8':'11'}px;color:#666;">${i+1}</td>`).join('')}</tr>`;
+  const rowLabel=(l,size,fs)=>`<td style="width:18px;height:${size}px;text-align:center;vertical-align:middle;font-size:${fs}px;color:#666;">${l}</td>`;
+
+  w.document.write(`<!DOCTYPE html><html><head><title>Print Boards</title>
+  <style>@page{margin:0.4in;}body{font-family:sans-serif;text-align:center;} h2{margin:20px 0 8px;} .page{page-break-after:always;} table{border-collapse:collapse;}</style>
+  </head><body>
+  <div class="page">
+  <h2>Tic-Tac-Toe</h2>
+  <table style="display:inline-table;margin:20px;">
+  ${colLabels(3,44)}
+  ${'ABC'.split('').map(l=>`<tr>${rowLabel(l,44,11)}${Array(3).fill('<td style="width:44px;height:44px;border:2px solid #000;"></td>').join('')}</tr>`).join('')}
+  </table>
+  <table style="display:inline-table;margin:20px;">
+  ${colLabels(3,44)}
+  ${'ABC'.split('').map(l=>`<tr>${rowLabel(l,44,11)}${Array(3).fill('<td style="width:44px;height:44px;border:2px solid #000;"></td>').join('')}</tr>`).join('')}
+  </table>
+  </div>
+
+  <div class="page">
+  <h2>Ultimate Tic-Tac-Toe</h2>
+  <table style="margin:0 auto;">
+  <tr><td></td>${Array.from({length:3},(_,i)=>`<td colspan="3" style="text-align:center;font-size:10px;color:#666;border-bottom:1px solid #ddd;">${i*3+1} ${i*3+2} ${i*3+3}</td>`).join('')}</tr>
+  ${Array.from({length:3},(_, br)=>Array.from({length:3},(_,sr)=>{
+    const rowIdx=br*3+sr;const letter='ABCDEFGHI'[rowIdx];
+    return`<tr><td style="width:18px;text-align:center;font-size:10px;color:#666;">${letter}</td>${
+      Array.from({length:3},(_,bc)=>Array.from({length:3},(_,sc)=>
+        `<td style="width:30px;height:30px;border:1px solid #888;${sc===0&&bc>0?'border-left:3px solid #000;':''}${sr===0&&br>0?'border-top:3px solid #000;':''}"></td>`
+      ).join('')).join('')}</tr>`;
+  }).join('')).join('')}
+  </table>
+  </div>
+
+  <div>
+  <h2>Ultimate Ultimate Tic-Tac-Toe</h2>
+  <table style="margin:0 auto;">
+  <tr><td></td>${Array.from({length:27},(_,i)=>`<td style="width:14px;text-align:center;font-size:6px;color:#666;">${i+1}</td>`).join('')}</tr>
+  ${Array.from({length:27},(_,row)=>{
+    const letter='ABCDEFGHIJKLMNOPQRSTUVWXYZ@'[row];
+    const br=Math.floor(row/9),mr=Math.floor((row%9)/3),sr=row%3;
+    return`<tr><td style="width:14px;text-align:center;font-size:7px;color:#666;">${letter}</td>${
+      Array.from({length:27},(_,col)=>{
+        const bc=Math.floor(col/9),mc=Math.floor((col%9)/3),sc=col%3;
+        let border='border:1px solid #ccc;';
+        if(sc===0&&mc>0) border+='border-left:2px solid #666;';
+        if(sr===0&&mr>0) border+='border-top:2px solid #666;';
+        if(mc===0&&bc>0&&sc===0) border+='border-left:3px solid #000;';
+        if(mr===0&&br>0&&sr===0) border+='border-top:3px solid #000;';
+        return`<td style="width:14px;height:14px;${border}"></td>`;
+      }).join('')}</tr>`;
+  }).join('')}
+  </table>
+  </div>
+
+  <p style="margin-top:20px;font-size:10px;color:#999;">The Tic-Tac-Toe Solver — Print & Play Boards</p>
+  <script>window.onload=()=>window.print();<\/script>
+  </body></html>`);
+  w.document.close();
+}
+</script>
+</body>
+</html>
